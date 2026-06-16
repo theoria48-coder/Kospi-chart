@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Increase of foreign equity holdings and Kospi</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #0a0a0a; }
+  .wrap { background: #0a0a0a; padding: 32px 36px 24px; font-family: 'Georgia', serif; color: #e8e6e0; }
+  .title { font-size: 22px; font-weight: 700; color: #f0ede6; margin-bottom: 18px; }
+  .legend { display:flex; gap:24px; margin-bottom:12px; font:12px Arial,sans-serif; }
+  .li { display:flex; align-items:center; gap:8px; color:#aaa; }
+  .lb { width:12px; height:12px; border-radius:2px; background:rgba(91,155,213,0.7); }
+  .ll { width:22px; height:2px; background:#c8a96e; border-radius:1px; }
+  .canvas-wrap { position: relative; width: 100%; }
+  canvas { display:block; cursor: crosshair; width: 100% !important; }
+  #tooltip {
+    position: absolute; display: none;
+    background: #141414; border: 0.5px solid #2e2e2e; border-radius: 6px;
+    padding: 10px 14px; font: 12px Arial, sans-serif; color: #e0ddd6;
+    pointer-events: none; white-space: nowrap; z-index: 10;
+  }
+  #tooltip .tt-date { font-size: 11px; color: #666; margin-bottom: 7px; letter-spacing: 0.05em; text-transform: uppercase; }
+  #tooltip .tt-row { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+  #tooltip .tt-row:last-child { margin-bottom: 0; }
+  #tooltip .tt-dot { width: 8px; height: 8px; border-radius: 2px; flex-shrink: 0; }
+  #tooltip .tt-label { color: #777; }
+  #tooltip .tt-val { font-weight: 500; margin-left: auto; padding-left: 16px; }
+  .footer { margin-top:12px; font:11px Arial,sans-serif; color:#444; border-top:.5px solid #1e1e1e; padding-top:10px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="title">Increase of foreign equity holdings and Kospi</div>
+  <div class="legend">
+    <div class="li"><div class="ll"></div><span>Kospi index (Unit: point)</span></div>
+    <div class="li"><div class="lb"></div><span>Foreign holdings (Unit: trillion won)</span></div>
+  </div>
+  <div class="canvas-wrap">
+    <canvas id="c" height="400"></canvas>
+    <div id="tooltip">
+      <div class="tt-date" id="tt-date"></div>
+      <div class="tt-row">
+        <div class="tt-dot" style="background:#c8a96e;"></div>
+        <span class="tt-label">Kospi index</span>
+        <span class="tt-val" id="tt-kospi"></span>
+      </div>
+      <div class="tt-row">
+        <div class="tt-dot" style="background:rgba(91,155,213,0.9);"></div>
+        <span class="tt-label">Foreign holdings</span>
+        <span class="tt-val" id="tt-foreign"></span>
+      </div>
+    </div>
+  </div>
+  <div class="footer">Source: Korea Exchange (KRX) &nbsp;|&nbsp; As of April 2026</div>
+</div>
+<script>
+const labels=["2023-01","2023-02","2023-03","2023-04","2023-05","2023-06","2023-07","2023-08","2023-09","2023-10","2023-11","2023-12","2024-01","2024-02","2024-03","2024-04","2024-05","2024-06","2024-07","2024-08","2024-09","2024-10","2024-11","2024-12","2025-01","2025-02","2025-03","2025-04","2025-05","2025-06","2025-07","2025-08","2025-09","2025-10","2025-11","2025-12","2026-01","2026-02","2026-03","2026-04"];
+const foreign=[635979,635069,649714,661220,693258,691725,701748,679055,663703,624772,692242,697910,704039,761992,820130,802461,791310,859244,852689,802071,746940,728870,693635,673747,707773,704127,703941,707074,748751,863387,921609,904834,1014583,1248892,1192817,1326767,1701446,2025540,1576168,2121364];
+const kospi=[2425.08,2412.85,2476.86,2501.53,2577.12,2564.28,2632.58,2556.27,2465.07,2277.99,2535.29,2655.28,2497.09,2642.36,2746.63,2692.06,2636.52,2797.82,2770.69,2674.31,2593.27,2556.15,2455.91,2399.49,2517.37,2532.78,2481.12,2556.61,2697.67,3071.70,3245.44,3186.01,3424.60,4107.50,3926.59,4214.17,5224.36,6244.13,5052.46,6598.87];
+const N=labels.length,DRAW_DURATION=5500,PAUSE_DURATION=2500,TOTAL=DRAW_DURATION+PAUSE_DURATION;
+function ease(t){return t<0.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;}
+const canvas=document.getElementById('c'),ctx=canvas.getContext('2d'),tooltip=document.getElementById('tooltip');
+const PAD={top:28,right:60,bottom:52,left:68};
+const KOSPI_MIN=2000,KOSPI_MAX=7200,FOR_MIN=500000,FOR_MAX=2200000;
+function setSize(){canvas.width=canvas.parentElement.clientWidth;canvas.height=400;}
+setSize();
+const W=()=>canvas.width,cw=()=>W()-PAD.left-PAD.right,ch=()=>canvas.height-PAD.top-PAD.bottom;
+function xPos(i){return PAD.left+(i/(N-1))*cw();}
+function yKospi(v){return PAD.top+ch()-((Math.max(KOSPI_MIN,Math.min(KOSPI_MAX,v))-KOSPI_MIN)/(KOSPI_MAX-KOSPI_MIN))*ch();}
+function yFor(v){return PAD.top+ch()-((Math.max(FOR_MIN,Math.min(FOR_MAX,v))-FOR_MIN)/(FOR_MAX-FOR_MIN))*ch();}
+let hoverIdx=-1,currentProgress=0,isPaused=false,startTs=null;
+function draw(progress){
+  currentProgress=progress;ctx.clearRect(0,0,W(),canvas.height);
+  ctx.strokeStyle='#181818';ctx.lineWidth=1;
+  for(let i=0;i<=6;i++){const y=PAD.top+(ch()/6)*i;ctx.beginPath();ctx.moveTo(PAD.left,y);ctx.lineTo(PAD.left+cw(),y);ctx.stroke();}
+  if(hoverIdx>=0){ctx.strokeStyle='#2e2e2e';ctx.lineWidth=1;ctx.setLineDash([4,3]);ctx.beginPath();ctx.moveTo(xPos(hoverIdx),PAD.top);ctx.lineTo(xPos(hoverIdx),PAD.top+ch());ctx.stroke();ctx.setLineDash([]);}
+  const barW=Math.max(2,(cw()/N)*0.70),visCountRaw=progress*N,visCount=Math.ceil(visCountRaw);
+  for(let i=0;i<visCount;i++){
+    const colFrac=i<visCount-1?1:visCountRaw-(visCount-1),v=foreign[i];
+    const fullH=Math.max(0,((Math.min(v,FOR_MAX)-FOR_MIN)/(FOR_MAX-FOR_MIN))*ch()),bh=fullH*colFrac;
+    const x=xPos(i)-barW/2,y=PAD.top+ch()-bh,isHov=i===hoverIdx;
+    const alpha=isHov?1.0:(v>1500000?0.88:v>1000000?0.72:v>800000?0.55:0.38);
+    ctx.fillStyle=`rgba(91,155,213,${alpha})`;
+    if(isHov){ctx.shadowColor='rgba(91,155,213,0.45)';ctx.shadowBlur=10;}
+    ctx.beginPath();if(ctx.roundRect)ctx.roundRect(x,y,barW,bh,[2,2,0,0]);else ctx.rect(x,y,barW,bh);
+    ctx.fill();ctx.shadowBlur=0;
+  }
+  ctx.save();ctx.beginPath();ctx.rect(PAD.left,PAD.top-4,cw()*progress,ch()+8);ctx.clip();
+  ctx.beginPath();ctx.strokeStyle='#c8a96e';ctx.lineWidth=2.4;ctx.lineJoin='round';ctx.lineCap='round';
+  for(let i=0;i<N;i++){const x=xPos(i),y=yKospi(kospi[i]);i===0?ctx.moveTo(x,y):ctx.lineTo(x,y);}
+  ctx.stroke();ctx.restore();
+  if(hoverIdx>=0&&hoverIdx<visCount){ctx.save();ctx.shadowColor='#c8a96e';ctx.shadowBlur=14;ctx.beginPath();ctx.arc(xPos(hoverIdx),yKospi(kospi[hoverIdx]),5,0,Math.PI*2);ctx.fillStyle='#c8a96e';ctx.fill();ctx.restore();}
+  const tipI=Math.min(Math.floor(progress*(N-1)),N-1);
+  if(tipI!==hoverIdx){ctx.save();ctx.shadowColor='#c8a96e';ctx.shadowBlur=12;ctx.beginPath();ctx.arc(xPos(tipI),yKospi(kospi[tipI]),4,0,Math.PI*2);ctx.fillStyle='#c8a96e';ctx.fill();ctx.restore();}
+  ctx.fillStyle='#c8a96e';ctx.font='10px Arial';ctx.textAlign='right';ctx.textBaseline='middle';
+  for(let i=0;i<=5;i++){const v=KOSPI_MIN+(KOSPI_MAX-KOSPI_MIN)*(i/5);ctx.fillText(v.toLocaleString(),PAD.left-8,yKospi(v));}
+  ctx.fillStyle='#5b9bd5';ctx.textAlign='left';ctx.textBaseline='middle';
+  [500000,750000,1000000,1250000,1500000,1750000,2000000].forEach(v=>{if(v>=FOR_MIN&&v<=FOR_MAX)ctx.fillText((v/1000000).toFixed(2),PAD.left+cw()+8,yFor(v));});
+  ctx.fillStyle='#ffffff';ctx.textAlign='center';ctx.textBaseline='top';ctx.font='bold 13px Arial';
+  labels.forEach((l,i)=>{if(l.endsWith('-01'))ctx.fillText(l.slice(0,4),xPos(i),PAD.top+ch()+12);});
+  ctx.strokeStyle='#222';ctx.lineWidth=0.5;ctx.beginPath();ctx.moveTo(PAD.left,PAD.top);ctx.lineTo(PAD.left,PAD.top+ch());ctx.lineTo(PAD.left+cw(),PAD.top+ch());ctx.stroke();
+}
+canvas.addEventListener('mousemove',e=>{
+  const rect=canvas.getBoundingClientRect(),mx=(e.clientX-rect.left)*(canvas.width/rect.width),my=(e.clientY-rect.top)*(canvas.height/rect.height);
+  if(mx<PAD.left||mx>PAD.left+cw()||my<PAD.top||my>PAD.top+ch()){hoverIdx=-1;tooltip.style.display='none';isPaused=false;return;}
+  const idx=Math.max(0,Math.min(N-1,Math.round((mx-PAD.left)/cw()*(N-1))));
+  if(idx>=Math.ceil(currentProgress*N)){hoverIdx=-1;tooltip.style.display='none';isPaused=false;return;}
+  hoverIdx=idx;isPaused=true;
+  const months=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],[yr,mo]=labels[idx].split('-');
+  document.getElementById('tt-date').textContent=months[parseInt(mo)-1]+' '+yr;
+  document.getElementById('tt-kospi').textContent=kospi[idx].toLocaleString('en-US',{minimumFractionDigits:2})+' pt';
+  document.getElementById('tt-foreign').textContent=(foreign[idx]/1000000).toFixed(2)+' trillion won';
+  const wr=canvas.parentElement.getBoundingClientRect();tooltip.style.display='block';
+  const ttW=tooltip.offsetWidth,ttH=tooltip.offsetHeight,wW=canvas.parentElement.clientWidth;
+  let left=(e.clientX-wr.left)+14;if(left+ttW>wW-8)left=(e.clientX-wr.left)-ttW-14;
+  let top=(e.clientY-wr.top)-ttH/2;if(top<4)top=4;
+  tooltip.style.left=left+'px';tooltip.style.top=top+'px';
+});
+canvas.addEventListener('mouseleave',()=>{hoverIdx=-1;tooltip.style.display='none';isPaused=false;});
+function loop(ts){
+  if(!startTs)startTs=ts;
+  const elapsed=(ts-startTs)%TOTAL;
+  const progress=isPaused?currentProgress:(elapsed<DRAW_DURATION?ease(elapsed/DRAW_DURATION):1);
+  draw(progress);requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+window.addEventListener('resize',()=>{setSize();});
+</script>
+</body>
+</html>
